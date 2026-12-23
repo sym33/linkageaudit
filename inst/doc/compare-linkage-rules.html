@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Compare linkage rules with one audit</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Compare linkage rules with one audit</h1>
+
+
+<div id="TOC">
+<ul>
+<li><a href="#specify-the-common-cohort-and-decisions" id="toc-specify-the-common-cohort-and-decisions">Specify the common
+cohort and decisions</a></li>
+<li><a href="#draw-and-verify-one-sample" id="toc-draw-and-verify-one-sample">Draw and verify one sample</a></li>
+<li><a href="#compare-the-rules" id="toc-compare-the-rules">Compare the
+rules</a></li>
+<li><a href="#compare-the-releases-using-the-same-verification" id="toc-compare-the-releases-using-the-same-verification">Compare the
+releases using the same verification</a></li>
+<li><a href="#compare-audit-allocations" id="toc-compare-audit-allocations">Compare audit allocations</a></li>
+<li><a href="#keep-missing-linked-outcomes-distinct-from-zero" id="toc-keep-missing-linked-outcomes-distinct-from-zero">Keep missing
+linked outcomes distinct from zero</a></li>
+</ul>
+</div>
+
+<p>A team links employment and training registers to estimate how
+receipt of training support differs between areas A and B among people
+aged 20–39. Three acceptance rules make different trade-offs. The strict
+rule leaves more people unlinked. The inclusive rule also accepts
+low-scoring candidates. The balanced rule sits between them. The team
+can request independent checks of some people from the register holder.
+It also wants to know whether a synthetic release prepared with the
+balanced rule can support the analysis without making the confidential
+attribute substantially easier to guess.</p>
+<div id="specify-the-common-cohort-and-decisions" class="section level2">
+<h2>Specify the common cohort and decisions</h2>
+<p>The example uses 2,400 fictional people. Each rule provides at most
+one target ID per person in the same ID system. A blank proposal stays
+in the cohort. The provisional binary outcome is the linked support
+status or zero when the rule abstains. Using zero here defines how each
+rule is applied. The verification can reveal receipt of support even for
+an unlinked person.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(linkageaudit)</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="fu">source</span>(<span class="fu">system.file</span>(<span class="st">&quot;examples/release-fixture.R&quot;</span>, <span class="at">package =</span> <span class="st">&quot;linkageaudit&quot;</span>), <span class="at">local =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>demo <span class="ot">&lt;-</span> <span class="fu">linkage_demo</span>()</span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>release <span class="ot">&lt;-</span> <span class="fu">release_comparison_demo</span>(demo)</span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a>release<span class="sc">$</span>data<span class="sc">$</span>minutes <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a>gap <span class="ot">&lt;-</span> <span class="fu">audit_target</span>(<span class="st">&quot;training_support&quot;</span>, <span class="st">&quot;balanced_support&quot;</span>, <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>),</span>
+<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a>                    <span class="at">tolerance =</span> .<span class="dv">075</span>, <span class="at">contrast =</span> <span class="fu">c</span>(<span class="at">A =</span> <span class="dv">1</span>, <span class="at">B =</span> <span class="sc">-</span><span class="dv">1</span>), <span class="at">binary =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a>cohort <span class="ot">&lt;-</span> <span class="fu">audit_linkage</span>(</span>
+<span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a>  release<span class="sc">$</span>data,</span>
+<span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a>  <span class="at">proposals =</span> <span class="fu">c</span>(<span class="at">strict =</span> <span class="st">&quot;strict_id&quot;</span>, <span class="at">balanced =</span> <span class="st">&quot;balanced_id&quot;</span>, <span class="at">inclusive =</span> <span class="st">&quot;inclusive_id&quot;</span>),</span>
+<span id="cb1-12"><a href="#cb1-12" tabindex="-1"></a>  <span class="at">targets =</span> <span class="fu">c</span>(<span class="fu">list</span>(gap), release<span class="sc">$</span>targets),</span>
+<span id="cb1-13"><a href="#cb1-13" tabindex="-1"></a>  <span class="at">outcomes =</span> <span class="fu">list</span>(<span class="at">training_support =</span> <span class="fu">c</span>(<span class="at">strict =</span> <span class="st">&quot;strict_support&quot;</span>, <span class="at">balanced =</span> <span class="st">&quot;balanced_support&quot;</span>,</span>
+<span id="cb1-14"><a href="#cb1-14" tabindex="-1"></a>                                       <span class="at">inclusive =</span> <span class="st">&quot;inclusive_support&quot;</span>)),</span>
+<span id="cb1-15"><a href="#cb1-15" tabindex="-1"></a>  <span class="at">subgroups =</span> <span class="fu">c</span>(<span class="st">&quot;A&quot;</span>, <span class="st">&quot;B&quot;</span>)</span>
+<span id="cb1-16"><a href="#cb1-16" tabindex="-1"></a>)</span></code></pre></div>
+<p>The team allows each linkage rule to shift the group contrast by at
+most 7.5 percentage points. It wants the released group contrast to be
+within 10 points of the verified contrast, with at most a 10-point
+increase in correct attribution relative to guessing without the
+release. These are illustrative decision margins. The three fixed
+releases, the attribute guesses, and the statistical analyses are
+registered before review. The <a href="compare-release-granularity.html">granularity guide</a> explains
+the release construction and the guessing rule.</p>
+</div>
+<div id="draw-and-verify-one-sample" class="section level2">
+<h2>Draw and verify one sample</h2>
+<p>The design keeps cases with and without proposals and separates cases
+where the rules agree from those where they disagree. The reviewer
+receives a list of source IDs and checks the register independently. A
+<code>matched</code> decision includes a target ID.
+<code>no_match</code> requires affirmative evidence of absence. Use
+<code>unresolved</code> when the available evidence leaves the identity
+open. A search confined to proposed IDs cannot establish absence from
+the register.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">511</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>pilot <span class="ot">&lt;-</span> <span class="fu">audit_pilot</span>(cohort, <span class="at">per_stratum =</span> <span class="dv">6</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="fu">names</span>(<span class="fu">audit_sheet</span>(pilot))</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a><span class="co">#&gt; [1] &quot;id&quot;                     &quot;reference_status&quot;       &quot;verified_id&quot;           </span></span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a><span class="co">#&gt; [4] &quot;minutes&quot;                &quot;value_training_support&quot;</span></span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>first <span class="ot">&lt;-</span> <span class="fu">audit_read</span>(pilot, <span class="fu">demo_linkage_review</span>(pilot, demo))</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>run_audit <span class="ot">&lt;-</span> <span class="cf">function</span>(strategy, <span class="at">budget =</span> <span class="dv">1700</span>) {</span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>  <span class="fu">set.seed</span>(<span class="dv">512</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>  draw <span class="ot">&lt;-</span> <span class="fu">audit_draw</span>(<span class="fu">audit_plan</span>(first, <span class="at">budget =</span> budget, <span class="at">strategy =</span> strategy))</span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a>  checked <span class="ot">&lt;-</span> <span class="fu">audit_read</span>(draw, <span class="fu">demo_linkage_review</span>(draw, demo))</span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a>  <span class="fu">audit_estimate</span>(checked, <span class="at">material_change =</span> <span class="fu">c</span>(<span class="at">training_support =</span> .<span class="dv">075</span>))</span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a>}</span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a>report <span class="ot">&lt;-</span> <span class="fu">run_audit</span>(<span class="st">&quot;targeted&quot;</span>)</span></code></pre></div>
+<p>The simulated reference fills the forms here. In practice, use
+<code>audit_sheet(draw, file)</code> to send the form and
+<code>audit_read(draw, file)</code> to import it. To obtain new evidence
+on already sampled cases, use <code>audit_followup()</code> and
+<code>audit_refine()</code>. Use <code>audit_continue()</code> for a new
+probability sample of previously unreviewed people. The 95% simultaneous
+coverage applies to all registered quantities at a fixed audit
+stage.</p>
+</div>
+<div id="compare-the-rules" class="section level2">
+<h2>Compare the rules</h2>
+<p><code>audit_compare()</code> gives the two rates with explicit
+denominators. A false link is an accepted proposal that differs from the
+reference. A missed link is a verified match that the rule did not
+recover. A wrong proposal may be both errors for the same person. The
+table reports these conditional rates as well as their rates per source
+person. Here we show the conditional ones.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>comparison <span class="ot">&lt;-</span> <span class="fu">audit_compare</span>(report)</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>percent <span class="ot">&lt;-</span> <span class="cf">function</span>(x) <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> x, <span class="dv">1</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>interval <span class="ot">&lt;-</span> <span class="cf">function</span>(lower, upper) <span class="fu">sprintf</span>(<span class="st">&quot;[%.1f, %.1f]&quot;</span>, <span class="dv">100</span> <span class="sc">*</span> lower, <span class="dv">100</span> <span class="sc">*</span> upper)</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>metrics <span class="ot">&lt;-</span> comparison<span class="sc">$</span>linkage</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">data.frame</span>(</span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>  <span class="at">Rule =</span> metrics<span class="sc">$</span>variant, <span class="at">Scope =</span> <span class="fu">ifelse</span>(<span class="fu">is.na</span>(metrics<span class="sc">$</span>group), <span class="st">&quot;All&quot;</span>, metrics<span class="sc">$</span>group),</span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>  <span class="at">Error =</span> metrics<span class="sc">$</span>metric, <span class="at">Denominator =</span> metrics<span class="sc">$</span>denominator,</span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>  <span class="st">`</span><span class="at">Rate (%)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">percent</span>(metrics<span class="sc">$</span>estimate), <span class="st">`</span><span class="at">Interval (%)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">interval</span>(metrics<span class="sc">$</span>lower, metrics<span class="sc">$</span>upper),</span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>  <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Rule</th>
+<th align="left">Scope</th>
+<th align="left">Error</th>
+<th align="left">Denominator</th>
+<th align="right">Rate (%)</th>
+<th align="left">Interval (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">strict</td>
+<td align="left">All</td>
+<td align="left">false_link</td>
+<td align="left">accepted</td>
+<td align="right">2.6</td>
+<td align="left">[1.9, 4.1]</td>
+</tr>
+<tr class="even">
+<td align="left">strict</td>
+<td align="left">A</td>
+<td align="left">false_link</td>
+<td align="left">accepted</td>
+<td align="right">3.8</td>
+<td align="left">[3.8, 3.8]</td>
+</tr>
+<tr class="odd">
+<td align="left">strict</td>
+<td align="left">B</td>
+<td align="left">false_link</td>
+<td align="left">accepted</td>
+<td align="right">2.4</td>
+<td align="left">[2.4, 2.4]</td>
+</tr>
+<tr class="even">
+<td align="left">balanced</td>
+<td align="left">All</td>
+<td align="left">false_link</td>
+<td align="left">accepted</td>
+<td align="right">2.6</td>
+<td align="left">[1.8, 4.8]</td>
+</tr>
+<tr class="odd">
+<td align="left">balanced</td>
+<td align="left">A</td>
+<td align="left">false_link</td>
+<td align="left">accepted</td>
+<td align="right">3.0</td>
+<td align="left">[3.0, 3.0]</td>
+</tr>
+<tr class="even">
+<td align="left">balanced</td>
+<td align="left">B</td>
+<td align="left">false_link</td>
+<td align="left">accepted</td>
+<td align="right">2.1</td>
+<td align="left">[2.1, 2.1]</td>
+</tr>
+<tr class="odd">
+<td align="left">inclusive</td>
+<td align="left">All</td>
+<td align="left">false_link</td>
+<td align="left">accepted</td>
+<td align="right">11.6</td>
+<td align="left">[10.5, 13.6]</td>
+</tr>
+<tr class="even">
+<td align="left">inclusive</td>
+<td align="left">A</td>
+<td align="left">false_link</td>
+<td align="left">accepted</td>
+<td align="right">8.0</td>
+<td align="left">[8.0, 8.0]</td>
+</tr>
+<tr class="odd">
+<td align="left">inclusive</td>
+<td align="left">B</td>
+<td align="left">false_link</td>
+<td align="left">accepted</td>
+<td align="right">16.3</td>
+<td align="left">[16.3, 16.3]</td>
+</tr>
+<tr class="even">
+<td align="left">strict</td>
+<td align="left">All</td>
+<td align="left">missed_link</td>
+<td align="left">true_links</td>
+<td align="right">25.4</td>
+<td align="left">[23.8, 27.1]</td>
+</tr>
+<tr class="odd">
+<td align="left">strict</td>
+<td align="left">A</td>
+<td align="left">missed_link</td>
+<td align="left">true_links</td>
+<td align="right">40.8</td>
+<td align="left">[40.8, 40.8]</td>
+</tr>
+<tr class="even">
+<td align="left">strict</td>
+<td align="left">B</td>
+<td align="left">missed_link</td>
+<td align="left">true_links</td>
+<td align="right">24.8</td>
+<td align="left">[24.8, 24.8]</td>
+</tr>
+<tr class="odd">
+<td align="left">balanced</td>
+<td align="left">All</td>
+<td align="left">missed_link</td>
+<td align="left">true_links</td>
+<td align="right">11.6</td>
+<td align="left">[10.5, 13.9]</td>
+</tr>
+<tr class="even">
+<td align="left">balanced</td>
+<td align="left">A</td>
+<td align="left">missed_link</td>
+<td align="left">true_links</td>
+<td align="right">8.0</td>
+<td align="left">[8.0, 8.0]</td>
+</tr>
+<tr class="odd">
+<td align="left">balanced</td>
+<td align="left">B</td>
+<td align="left">missed_link</td>
+<td align="left">true_links</td>
+<td align="right">16.3</td>
+<td align="left">[16.3, 16.3]</td>
+</tr>
+<tr class="even">
+<td align="left">inclusive</td>
+<td align="left">All</td>
+<td align="left">missed_link</td>
+<td align="left">true_links</td>
+<td align="right">11.6</td>
+<td align="left">[10.5, 13.9]</td>
+</tr>
+<tr class="odd">
+<td align="left">inclusive</td>
+<td align="left">A</td>
+<td align="left">missed_link</td>
+<td align="left">true_links</td>
+<td align="right">8.0</td>
+<td align="left">[8.0, 8.0]</td>
+</tr>
+<tr class="even">
+<td align="left">inclusive</td>
+<td align="left">B</td>
+<td align="left">missed_link</td>
+<td align="left">true_links</td>
+<td align="right">16.3</td>
+<td align="left">[16.3, 16.3]</td>
+</tr>
+</tbody>
+</table>
+<p>The next table shows each rule’s estimated deviation from the
+<em>same</em> verified group contrast. The accepted-link rate alone
+cannot make that comparison. For instance, missing many support
+recipients in one area can shrink its estimated difference from the
+other area.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>analysis <span class="ot">&lt;-</span> comparison<span class="sc">$</span>analysis</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">data.frame</span>(</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>  <span class="at">Rule =</span> analysis<span class="sc">$</span>variant, <span class="st">`</span><span class="at">Area contrast (pp)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">percent</span>(analysis<span class="sc">$</span>provisional),</span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>  <span class="st">`</span><span class="at">Deviation (pp)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">percent</span>(analysis<span class="sc">$</span>difference),</span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>  <span class="st">`</span><span class="at">Interval (pp)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">interval</span>(analysis<span class="sc">$</span>lower, analysis<span class="sc">$</span>upper),</span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>  <span class="at">Assessment =</span> analysis<span class="sc">$</span>assessment, <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div>
+<table style="width:100%;">
+<colgroup>
+<col width="12%" />
+<col width="24%" />
+<col width="19%" />
+<col width="19%" />
+<col width="23%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Rule</th>
+<th align="right">Area contrast (pp)</th>
+<th align="right">Deviation (pp)</th>
+<th align="left">Interval (pp)</th>
+<th align="left">Assessment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">strict</td>
+<td align="right">16.3</td>
+<td align="right">-18.0</td>
+<td align="left">[-18.0, -18.0]</td>
+<td align="left">material_decrease</td>
+</tr>
+<tr class="even">
+<td align="left">balanced</td>
+<td align="right">35.0</td>
+<td align="right">0.7</td>
+<td align="left">[0.7, 0.7]</td>
+<td align="left">within_margin</td>
+</tr>
+<tr class="odd">
+<td align="left">inclusive</td>
+<td align="right">26.3</td>
+<td align="right">-8.0</td>
+<td align="left">[-8.0, -8.0]</td>
+<td align="left">material_decrease</td>
+</tr>
+</tbody>
+</table>
+<p>The balanced rule meets the example’s accuracy criterion. The other
+two understate the difference by more than the stated margin. The
+targeted plan reviews every member of the two 20–39 age groups used in
+this contrast, so the interval for that contrast collapses to its
+verified value. Linkage and disclosure estimates for the full cohort
+still have sampling uncertainty. The compatible rule depends on the
+population and outcome.</p>
+</div>
+<div id="compare-the-releases-using-the-same-verification" class="section level2">
+<h2>Compare the releases using the same verification</h2>
+<p>The candidate releases use the balanced rule and differ in age
+granularity. For each candidate, <code>audit_release()</code> reports
+the extra success of the registered attribute guess and the error of the
+published group difference. The statistical reference is the same as in
+the comparison of linkage rules.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>choice <span class="ot">&lt;-</span> <span class="fu">audit_release</span>(report, release<span class="sc">$</span>releases, <span class="at">disclosure_limit =</span> .<span class="dv">10</span>, <span class="at">utility_margin =</span> .<span class="dv">10</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">data.frame</span>(</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>  <span class="at">Release =</span> choice<span class="sc">$</span>release, <span class="st">`</span><span class="at">Disclosure gain (pp)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">percent</span>(choice<span class="sc">$</span>gain),</span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>  <span class="st">`</span><span class="at">Gain interval (pp)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">interval</span>(choice<span class="sc">$</span>gain_lower, choice<span class="sc">$</span>gain_upper),</span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>  <span class="st">`</span><span class="at">Utility error (pp)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">percent</span>(choice<span class="sc">$</span>error),</span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a>  <span class="st">`</span><span class="at">Error interval (pp)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">interval</span>(choice<span class="sc">$</span>error_lower, choice<span class="sc">$</span>error_upper),</span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a>  <span class="st">`</span><span class="at">Meets both criteria</span><span class="st">`</span> <span class="ot">=</span> choice<span class="sc">$</span>meets_both, <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div>
+<table>
+<colgroup>
+<col width="13%" />
+<col width="18%" />
+<col width="16%" />
+<col width="16%" />
+<col width="17%" />
+<col width="17%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Release</th>
+<th align="right">Disclosure gain (pp)</th>
+<th align="left">Gain interval (pp)</th>
+<th align="right">Utility error (pp)</th>
+<th align="left">Error interval (pp)</th>
+<th align="left">Meets both criteria</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Ten-year bands</td>
+<td align="right">19.3</td>
+<td align="left">[11.8, 23.9]</td>
+<td align="right">-0.1</td>
+<td align="left">[-0.1, -0.1]</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">Two wider bands</td>
+<td align="right">3.6</td>
+<td align="left">[-0.5, 7.3]</td>
+<td align="right">-0.1</td>
+<td align="left">[-0.1, -0.1]</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">Pooled age</td>
+<td align="right">0.0</td>
+<td align="left">[0.0, 0.0]</td>
+<td align="right">-17.4</td>
+<td align="left">[-17.4, -17.4]</td>
+<td align="left">FALSE</td>
+</tr>
+</tbody>
+</table>
+<p>Only the release with two age bands meets both criteria in this
+example. It retains the age boundary needed for the analysis. The
+ten-year bands help infer the attribute, and pooling all ages distorts
+the required group comparison. The disclosure results pertain to the
+registered guessing rule, auxiliary information and source
+population.</p>
+</div>
+<div id="compare-audit-allocations" class="section level2">
+<h2>Compare audit allocations</h2>
+<p>The targeted plan uses the pilot to spend cases on the strata that
+contribute most to the registered targets. The proportional plan uses
+the same pilot and total number of reviewed people. In this simulated
+cohort, the targeted plan settles which rule meets the analysis margin
+and which release meets both criteria. The proportional audit leaves the
+choice open at the same case budget. The comparison is in cases. A
+comparison of actual working time requires reviewers’ timings and a
+common time budget.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>proportional <span class="ot">&lt;-</span> <span class="fu">run_audit</span>(<span class="st">&quot;proportional&quot;</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">data.frame</span>(</span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>  <span class="at">Rule =</span> analysis<span class="sc">$</span>variant,</span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>  <span class="at">Targeted =</span> analysis<span class="sc">$</span>assessment,</span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>  <span class="at">Proportional =</span> <span class="fu">audit_compare</span>(proportional)<span class="sc">$</span>analysis<span class="sc">$</span>assessment</span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Rule</th>
+<th align="left">Targeted</th>
+<th align="left">Proportional</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">strict</td>
+<td align="left">material_decrease</td>
+<td align="left">undetermined</td>
+</tr>
+<tr class="even">
+<td align="left">balanced</td>
+<td align="left">within_margin</td>
+<td align="left">undetermined</td>
+</tr>
+<tr class="odd">
+<td align="left">inclusive</td>
+<td align="left">material_decrease</td>
+<td align="left">undetermined</td>
+</tr>
+</tbody>
+</table>
+<p>In 50 further draws per strategy from the same cohort and pilot at
+this budget, the targeted design supported both the balanced rule and
+the two-band release in 50 draws. The proportional design supported both
+in zero draws. These repetitions assess sensitivity to sampling for this
+particular cohort, fixed rules and pilot.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="fu">sapply</span>(<span class="fu">c</span>(<span class="st">&quot;targeted&quot;</span>, <span class="st">&quot;proportional&quot;</span>), <span class="cf">function</span>(strategy) {</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  plan <span class="ot">&lt;-</span> <span class="fu">audit_plan</span>(first, <span class="at">budget =</span> <span class="dv">1700</span>, <span class="at">strategy =</span> strategy)</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  <span class="fu">sum</span>(<span class="fu">vapply</span>(<span class="fu">seq_len</span>(<span class="dv">50</span>), <span class="cf">function</span>(i) {</span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>    <span class="fu">set.seed</span>(<span class="dv">600</span> <span class="sc">+</span> i)</span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>    draw <span class="ot">&lt;-</span> <span class="fu">audit_draw</span>(plan)</span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a>    checked <span class="ot">&lt;-</span> <span class="fu">audit_read</span>(draw, <span class="fu">demo_linkage_review</span>(draw, demo))</span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a>    replay <span class="ot">&lt;-</span> <span class="fu">audit_estimate</span>(checked, <span class="at">material_change =</span> <span class="fu">c</span>(<span class="at">training_support =</span> .<span class="dv">075</span>))</span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a>    rules <span class="ot">&lt;-</span> <span class="fu">audit_compare</span>(replay)<span class="sc">$</span>analysis</span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a>    releases <span class="ot">&lt;-</span> <span class="fu">audit_release</span>(replay, release<span class="sc">$</span>releases, .<span class="dv">10</span>, .<span class="dv">10</span>)</span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a>    rules<span class="sc">$</span>assessment[rules<span class="sc">$</span>variant <span class="sc">==</span> <span class="st">&quot;balanced&quot;</span>] <span class="sc">==</span> <span class="st">&quot;within_margin&quot;</span> <span class="sc">&amp;&amp;</span></span>
+<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a>      releases<span class="sc">$</span>meets_both[releases<span class="sc">$</span>release <span class="sc">==</span> <span class="st">&quot;Two wider bands&quot;</span>]</span>
+<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a>  }, <span class="fu">logical</span>(<span class="dv">1</span>)))</span>
+<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a>})</span></code></pre></div>
+</div>
+<div id="keep-missing-linked-outcomes-distinct-from-zero" class="section level2">
+<h2>Keep missing linked outcomes distinct from zero</h2>
+<p>If the preliminary analysis uses only cases with a linked outcome,
+keep their missing values as <code>NA</code> in the per-rule outcome
+columns and set <code>missing_outcomes = &quot;complete_case&quot;</code>. For a
+group contrast, <code>audit_compare()</code> then compares the contrast
+of the observed group means for each rule with the verified contrast for
+the entire source cohort. The column used as an auxiliary value by
+<code>audit_target()</code> still needs one value per source case. It
+can be a separate column, such as the observed-group rate filled in for
+cases without a link.</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

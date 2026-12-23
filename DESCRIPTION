@@ -1,0 +1,23 @@
+Package: linkageaudit
+Type: Package
+Title: Statistical Audits for Linked Data
+Version: 0.12.2
+Authors@R: person("Murat", "Sariyar", email = "murat.sariyar@bfh.ch",
+    role = c("aut", "cre"))
+Description: Estimates how incorrect or missed record links affect a planned
+    analysis. Draws a stratified sample from the source records, including
+    unmatched records, and uses independently verified outcomes to assess
+    several linkage rules. Reports how far each linked result could be from
+    the result for the fully verified cohort and whether the evidence supports
+    an accuracy margin. Supports means, group differences, regression contrasts
+    and comparisons of fixed predictions. Reviews can also verify predictors or
+    check how often a specified rule infers a confidential attribute from a
+    proposed release. Intervals account for sampling and unresolved reviews.
+    Separate regression tools use supplied linkage precision to adjust
+    Gaussian and binomial fits for complete one-to-one linkage.
+License: GPL-3
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: stats, utils
+Suggests: knitr, optimall (>= 1.4.0), rmarkdown
+VignetteBuilder: knitr

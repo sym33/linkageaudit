@@ -1,0 +1,219 @@
+---
+title: "Audit adjusted regression contrasts"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Audit adjusted regression contrasts}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+A simple comparison of group rates may leave important differences in
+the covariates unaccounted for. The first example reviews linked outcomes
+while taking the predictors as given. The second verifies a predictor and
+an outcome together, because both may be wrong after linking registers.
+
+## Audit linked outcomes with fixed predictors
+
+The employment target asks how much the predicted probability changes
+when group is set to B instead of A, keeping each unit's age. Each
+scenario is evaluated over the entire source cohort, and the contrast
+is the mean prediction under the second scenario minus the first.
+It describes a model-adjusted comparison.
+
+The second target is the B coefficient from a log-link model for a
+count with exposure. The outcome counts up to eight events per unit.
+The offset is the log of each source unit's positive exposure time.
+Both provisional and verified outcomes must follow the same cap.
+
+```{r models}
+library(linkageaudit)
+source(system.file("examples/review-fixture.R", package = "linkageaudit"),
+       local = TRUE)
+
+demo <- model_demo()
+employment <- audit_glm("employment", linked_y ~ group + age,
+  family = "binomial", scenarios = list(list(group = "A"), list(group = "B")),
+  tolerance = .05)
+events <- audit_glm("events", linked_events ~ group + offset(log(exposure)),
+  family = "negbin", contrast = "groupB", cap = 8, size = 2, tolerance = .15)
+
+cohort <- audit_cohort(demo$source, list(employment, events))
+cohort
+```
+
+The verified fit minimises the average negative log likelihood with a
+positive penalty on the mean squared linear predictor, including the
+intercept and excluding offsets. The penalty is part of the estimand
+and is fixed in advance. For counts, select **family = "poisson"** or
+**family = "negbin"**; the latter also needs a positive prespecified
+**size**. Use **contrast** for a coefficient or named linear combination
+and **scenarios** for a standardised contrast.
+
+## Review the outcomes
+
+All covariates and offsets enter the source frame before sampling.
+Keep a complete design matrix with genuine variation in every model
+term. If, for example, one factor level never occurs in the cohort,
+check your model formula or the data before drawing. Reviewers fill
+in **value_employment** and **value_events** for sampled units.
+
+```{r review}
+set.seed(934)
+pilot <- audit_pilot(cohort)
+pilot_review <- audit_read(pilot, demo_review(pilot, demo))
+sample <- audit_draw(audit_plan(pilot_review, budget = 100))
+main_review <- audit_read(sample, demo_review(sample, demo))
+report <- audit_estimate(main_review,
+                         material_change = c(employment = .05, events = .15))
+cols <- c("target", "family", "scale", "naive", "estimate",
+          "bounded_lower", "bounded_upper", "approx_lower", "approx_upper")
+knitr::kable(audit_results(report)[cols], digits = 3)
+```
+
+The employment estimate is a probability difference. Multiply it by
+100 to express it in percentage points. The event estimate is on the
+log-rate scale. Its exponential is a fitted rate ratio at the same
+exposure. A margin of 0.15 for that contrast is also on the log scale.
+A contrast on the mean-count scale can be specified with two scenarios.
+
+## Report what the audit supports
+
+A conservative GLM interval can be wide even with complete sampled
+outcomes. It propagates uncertainty in all score components to the
+chosen contrast. The approximate interval uses a design-based
+linearisation. The conservative interval governs **assessment**.
+For the negative binomial family the adjusted point estimate is a
+review-weighted penalised fit with the prespecified size.
+
+Use **audit_glm_estimate()** for more fit detail. Leave unresolved
+review outcomes blank to obtain sensitivity limits over their
+admissible values. To share the same review outcome with a prediction
+target, set its **outcome** argument to the GLM name, as in
+**audit_brier(..., outcome = "employment")**.
+
+```{r diagnosis}
+d <- audit_diagnose(report)
+knitr::kable(d[c("target", "open_cases", "certified_width",
+                "precision_goal", "next_source_of_evidence")], digits = 3)
+```
+
+See **?audit_glm** for formula and estimand details and
+**vignette("open-outcomes")** for follow-up.
+
+## Audit a linked predictor and outcome together
+
+Suppose a study uses one register for employment and another for a binary
+qualification. A wrong link can assign another person's qualification, and
+a missed employment record can change the outcome. The question is how
+those errors change the adjusted association between qualification and
+employment for the source cohort. We use the coefficient for qualification
+in a penalised logistic regression. The ridge penalty is defined on
+the provisional model matrix and held fixed in the comparisons.
+
+```{r joint}
+demo <- predictor_review_demo()
+fit_formula <- linked_employment ~ group + qualification
+outcome_only <- audit_glm("outcome_only", fit_formula,
+  contrast = "qualification", outcome = "employment")
+joint <- audit_glm("joint", fit_formula,
+  contrast = "qualification", outcome = "employment",
+  verify_predictors = list(qualification = c(0, 1)))
+joint_cohort <- audit_cohort(demo$source, list(outcome_only, joint))
+
+set.seed(305)
+pilot <- audit_pilot(joint_cohort, per_stratum = 5)
+names(audit_sheet(pilot))
+checked <- audit_read(pilot, demo_review(pilot, demo))
+set.seed(306)
+draw <- audit_draw(audit_plan(checked, budget = 360))
+fit <- audit_estimate(audit_read(draw, demo_review(draw, demo)), material_change = .25)
+```
+
+The review form asks for `value_employment` and `value_qualification` once
+per person, even though we compare two fits. For the joint fit the sampled
+rows use both verified values. The default fit calibrates the probability
+weights against the provisional score totals, a form of generalized
+raking. Use `estimator = "review_only"` for the design-weighted fit.
+Calibration uses information on the whole cohort to improve precision.
+See [Chen and Lumley](https://pmc.ncbi.nlm.nih.gov/articles/PMC8918008/) for
+the use of calibration in two-phase regression.
+
+```{r joint-results}
+joint_results <- audit_glm_estimate(fit)
+all_cases <- audit_draw(audit_plan(checked, budget = nrow(demo$source)))
+reference <- audit_glm_estimate(audit_estimate(audit_read(all_cases, demo_review(all_cases, demo))))
+joint_results$complete_reference <- reference$estimate[match(joint_results$target, reference$target)]
+fields <- c("target", "naive", "estimate", "approx_lower", "approx_upper",
+            "complete_reference", "estimator", "assessment")
+knitr::kable(joint_results[fields], digits = 3, row.names = FALSE)
+```
+
+With 360 reviews, the joint estimate is closer to the fully verified
+coefficient of **`r round(reference$estimate[reference$target == "joint"], 2)`**
+than the estimate from the fit that reviews only employment. The two rows
+have different reference values because the outcome-only fit keeps the
+provisional qualification even in the fully reviewed cohort. The table
+reports approximate sampling intervals. The conservative interval for the
+joint fit is wide, and the audit leaves the material-change decision open.
+If either field remains open for a sampled case, the joint fit reports
+conservative bounds and leaves the point estimate blank until the field
+can be verified. To seek additional evidence for those cases, use
+`audit_followup(fit, budget, targets = "joint")`.
+
+## Correct incorrect links using external precision
+
+Suppose employment and education files cover the same units. Every
+source row has one linked employment outcome, but some outcomes were
+assigned to the wrong source rows. A separate linkage quality study
+estimates that 80% of the assignments are correct. If mistakes assign
+each row's outcome equally often to any other eligible row, the chance
+of a correct link determines how much the regression score is diluted.
+`linkage_weighted_glm()` corrects that score using the estimate of
+precision. This is the regression estimator in Section 4 of
+[Chipperfield (2019)](https://doi.org/10.1111/stan.12172).
+
+The simulated files below have a common set of 900 units. The linking
+step swaps the outcomes of 180 uniformly selected units in a random
+cycle. The analysis uses the linked file and the supplied precision.
+The true outcomes appear only in the reference calculation.
+
+```{r external-precision}
+set.seed(381)
+n <- 900L
+education <- rbinom(n, 1L, .45)
+employment <- rbinom(n, 1L, plogis(-1 + 1.4 * education))
+assignment <- seq_len(n)
+wrong <- sample(assignment, 180L)
+assignment[wrong] <- c(wrong[-1L], wrong[1L])
+linked <- data.frame(source = seq_len(n), target = n + assignment,
+                     education, employment = employment[assignment])
+
+assumed_precision <- c(1, .9, .8, .7)
+slopes <- vapply(assumed_precision, function(q) {
+  fit <- linkage_weighted_glm(employment ~ education, linked, precision = q,
+    source_id = "source", linked_id = "target", family = "binomial")
+  unname(coef(fit)["education"])
+}, numeric(1))
+reference <- coef(glm(employment ~ education, family = binomial()))["education"]
+knitr::kable(data.frame(assumed_precision, log_odds_coefficient = slopes,
+                       fully_linked_reference = unname(reference)), digits = 3)
+```
+
+Precision 1 reproduces a standard regression of the linked outcomes.
+Across the other rows, inspect how much the coefficient moves over the
+range supported by the quality study. If linkage was performed within
+disjoint blocks, supply their column and named precision estimates for
+each block. The provider must establish that the two files contain the
+same units in each block and that wrong links stay within it. A rate of
+correct links alone cannot reveal which other records receive the wrong
+assignments. When units can be missed or errors depend on the true
+outcome, the sampled audit above can assess the full source-population
+analysis if reviewers can verify outcomes in that population. The table
+shows point estimates conditional on the specified error model and
+precision values.

@@ -1,0 +1,112 @@
+---
+title: "Diagnose and resolve open outcomes"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Diagnose and resolve open outcomes}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Sometimes a reviewer can confirm the source record but cannot establish
+its outcome. For example, two people may share a name and neither
+candidate can safely be accepted from the available evidence. An open
+outcome can matter even when only a few cases are unresolved. This guide
+shows how to measure that influence and focus the second review.
+
+## Keep the open outcomes visible
+
+In this synthetic employment audit we leave three cases open in the main
+wave. In practice the reviewer records a case as unresolved and leaves
+its reference fields blank.
+
+```{r audit}
+library(linkageaudit)
+source(system.file("examples/review-fixture.R", package = "linkageaudit"),
+       local = TRUE)
+
+demo <- employment_demo()
+demo$source$minutes <- NULL
+cohort <- audit_cohort(demo$source,
+  audit_target("employment", "employed", c(0, 1), .04, binary = TRUE))
+
+set.seed(932)
+pilot <- audit_pilot(cohort, per_stratum = 2)
+first <- audit_read(pilot, demo_review(pilot, demo))
+sample <- audit_draw(audit_plan(first, budget = 90))
+open <- head(audit_sheet(sample)$id, 3)
+review <- audit_read(sample, demo_review(sample, demo, open))
+report <- audit_estimate(review, material_change = .03)
+```
+
+```{r diagnosis}
+knitr::kable(audit_results(report)[c("target", "estimate", "reviewed_unknown",
+      "sensitivity_lower", "sensitivity_upper", "bounded_lower", "bounded_upper")],
+      digits = 3)
+knitr::kable(audit_diagnose(report)[c("target", "open_cases", "known_open_width",
+      "unreviewed_max_width", "next_source_of_evidence")], digits = 3)
+```
+
+The sensitivity limits describe how the estimate could move if the
+drawn cases were resolved in different admissible ways. The conservative
+interval also takes account of the probability draw and the unreviewed
+units. The two are useful for different questions. A wide uncertainty
+interval can persist after every open review has been completed.
+
+## Ask a second reviewer to check selected cases
+
+The follow-up is for previously sampled cases. Set the number of cases the
+second reviewer can check. The default targeted strategy favours cases whose
+resolution would have more influence on the result. Give the reviewer an
+independent source, such as a second registry or a dated record that
+was unavailable in the first round.
+
+```{r followup}
+followup <- audit_followup(report, budget = 3, targets = "employment")
+form <- audit_sheet(followup)
+knitr::kable(form[c("id", "open_targets")])
+```
+
+Enter the newly verified values and evidence consulted. Leave a
+value blank when the new evidence is inconclusive. Every attempted case,
+including an inconclusive one, needs a note. This example fills the form
+with the synthetic reference.
+
+```{r refine}
+index <- match(form$id, demo$reference$id)
+form$value_employment <- demo$reference$value_employment[index]
+form$evidence <- rep("Independent synthetic reference file", nrow(form))
+refined <- audit_refine(followup, form)
+
+cols <- c("target", "estimate", "reviewed_unknown", "bounded_lower",
+          "bounded_upper", "assessment")
+before <- audit_results(report)[cols]
+after <- audit_results(refined)[cols]
+knitr::kable(rbind(cbind(stage = "Primary", before),
+                  cbind(stage = "Follow-up", after)), digits = 3)
+```
+
+Once the sampled outcomes for this target have been verified, the
+adjusted estimate is available using the original sample design. The
+initial result remains in **refined$initial_estimates**, and
+**refined$followup_log** records what was checked. The log documents the
+evidence used. The judgement about its quality remains with the
+reviewer.
+
+## Choose what to do with the remaining uncertainty
+
+- Use an independent source for a repeat attempt when more useful
+  evidence becomes available. Pass **retry = TRUE** to consider cases
+  from previous follow-ups.
+- Draw a fresh probability sample with **audit_continue()** when the
+  main limitation is the unreviewed part of the cohort.
+- Report the interval and the unresolved decision when further
+  evidence is unavailable.
+
+See **?audit_diagnose** for the width columns and
+**vignette("additional-budget")** for the fresh sampling route.

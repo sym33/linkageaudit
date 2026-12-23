@@ -1,0 +1,243 @@
+---
+title: "Audit release granularity for attribute disclosure and utility"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Audit release granularity for attribute disclosure and utility}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+A team links two registers to study receipt of confidential training support.
+It wants to publish a synthetic table for secondary analysis. Age may help a
+reader estimate a difference between areas and may also help someone guess an
+individual's support status. The original links are imperfect. Only the holder
+of the second register can verify support status, and the team can ask for
+verification on a sample of people. This example uses the same verified values
+to assess both the additional disclosure and an analysis the release should
+support.
+
+## Set the comparison before reviewing cases
+
+All three versions come from the same synthetic table. They retain area and
+support status and report age in ten-year bands, in two wider bands (20–39 and
+40–59), or as one pooled band. The synthetic table is generated from the
+provisional links. Neither it nor the rules below use the independently
+verified support status.
+
+```{r prepare}
+library(linkageaudit)
+source(system.file("examples/review-fixture.R", package = "linkageaudit"), local = TRUE)
+source(system.file("examples/release-fixture.R", package = "linkageaudit"), local = TRUE)
+demo <- release_demo()
+
+age_band <- function(decade, width) 20L + width * ((decade - 20L) %/% width)
+widths <- c(decades = 10L, two_bands = 20L, pooled = 40L)
+releases <- lapply(widths, function(width) {
+  data.frame(area = demo$synthetic$area, age = age_band(demo$synthetic$decade, width),
+             support = demo$synthetic$support)
+})
+```
+
+We fix two questions and example thresholds before the audit.
+
+- **Attribute disclosure.** How much does access to the release increase the
+  proportion of correctly guessed support statuses across all people in the
+  source cohort? The person making the guesses knows each target's age and area.
+  Historical information supplies the baseline guess of receipt in area A and
+  non-receipt in area B. With the release, the guess uses the most frequent
+  support status among synthetic records with the target's published age band
+  and area. A tie or empty cell uses the baseline. The example allows an
+  increase of at most **10 percentage points** for this rule and reference
+  population.
+- **Statistical utility.** How close is the released difference in support
+  rates between areas A and B among people aged 20–39 to the same difference
+  in the source cohort? We allow an error of **10 percentage points** in
+  either direction. With the pooled age band, a user can substitute the all-age
+  rate in each area, which assumes that each area's rate is the same among
+  20–39-year-olds as it is overall. The audit evaluates that approximation.
+
+```{r freeze}
+people <- demo$source
+people$baseline <- as.integer(people$area == "A")
+guess_columns <- paste0("guess_", names(releases))
+utility <- numeric(length(releases))
+for (i in seq_along(releases)) {
+  release <- releases[[i]]
+  rates <- with(release, tapply(support, list(area, age), mean))
+  band <- age_band(people$decade, widths[[i]])
+  rate <- rates[cbind(match(people$area, rownames(rates)),
+                      match(band, colnames(rates)))]
+  people[[guess_columns[i]]] <- ifelse(is.na(rate) | rate == .5, people$baseline,
+                                       as.integer(rate > .5))
+
+  # With a pooled age band (labelled 20), this uses the all-age area rates.
+  age_20_to_39 <- release[release$age < 40, ]
+  area_rate <- with(age_20_to_39, tapply(support, area, mean))
+  utility[i] <- area_rate[["A"]] - area_rate[["B"]]
+}
+
+disclosure_limit <- .10
+utility_limit <- .10
+```
+
+## Verify the binary attribute once per sampled person
+
+With zero-or-one guesses, squared prediction error is 1 for a wrong guess
+and 0 for a correct one. The paired Brier difference with the baseline first
+equals the increase in correct guesses with the release. An individual
+contributes +1 when the release corrects a wrong baseline guess, −1 when it
+makes a previously correct guess wrong, and 0 when the guesses agree.
+These comparisons measure the performance of the specified guessing rule.
+Other auxiliary information, inference rules or subgroups can change the
+result. See [Giomi et al.](https://petsymposium.org/2023/files/papers/issue2/popets-2023-0055.pdf)
+for other ways to define and evaluate privacy attacks.
+
+```{r targets}
+gain_targets <- paste0("gain_", names(releases))
+targets <- lapply(seq_along(releases), function(i) {
+  audit_brier(gain_targets[i], proxy = "linked_support", prediction = "baseline",
+              compare = guess_columns[i], tolerance = disclosure_limit,
+              outcome = "training_support")
+})
+targets[[length(targets) + 1L]] <- audit_target(
+  "training_support", proxy = "linked_support", bounds = c(0, 1), binary = TRUE,
+  tolerance = utility_limit, contrast = c(A = 1, B = -1)
+)
+cohort <- audit_cohort(people, targets)
+
+set.seed(451)
+pilot <- audit_pilot(cohort, per_stratum = 6)
+names(audit_sheet(pilot))
+pilot_checked <- audit_read(pilot, demo_review(pilot, demo))
+```
+
+`group` in this example is A or B for ages 20–39 and `older` for ages
+40–59. Those aged 40–59 contribute to the disclosure comparisons but have
+zero weight in the utility contrast. People with and without an accepted
+link remain eligible for the audit. The verifier confirms the link status
+and fills in the shared `value_training_support` field. Here the simulated
+reference supplies those answers. In an application, send the review form to
+the data holder without the predictions and
+[import their verified values](first-audit.html#run-your-own-audit).
+
+```{r audit}
+run_audit <- function(budget) {
+  plan <- audit_plan(pilot_checked, budget = budget, unit = "cases")
+  draw <- audit_draw(plan)
+  checked <- audit_read(draw, demo_review(draw, demo))
+  audit_estimate(checked, simultaneous = TRUE)
+}
+
+set.seed(452)
+report <- run_audit(1400)
+```
+
+## Compare the proposed releases
+
+The four estimated quantities share the same sample. We use four conservative
+intervals with individual confidence levels of 98.75% to give at least 95%
+simultaneous coverage for the three gains and the verified group difference
+at the stated audit size. Each release's utility error is its known group
+difference minus the verified group difference, so the same verified interval
+applies to all three comparisons after subtraction. For disclosure we use a
+one-sided decision threshold on the gain. For utility we require the entire
+error interval to lie within the two-sided margin.
+
+```{r compare}
+evaluate_releases <- function(report) {
+  fixed <- data.frame(release = c("Ten-year bands", "Two wider bands", "Pooled age"),
+                      disclosure_target = gain_targets, utility_target = "training_support",
+                      published = utility)
+  audit_release(report, fixed, disclosure_limit, utility_limit)
+}
+
+display <- function(result) {
+  interval <- function(lower, upper) sprintf("[%.1f, %.1f]", 100 * lower, 100 * upper)
+  data.frame(Release = result$release,
+             `Gain (pp)` = round(100 * result$gain, 1),
+             `Gain interval (pp)` = interval(result$gain_lower, result$gain_upper),
+             Disclosure = result$disclosure,
+             `Error (pp)` = round(100 * result$error, 1),
+             `Error interval (pp)` = interval(result$error_lower, result$error_upper),
+             Utility = result$utility, check.names = FALSE)
+}
+
+result <- evaluate_releases(report)
+knitr::kable(display(result), digits = 1, row.names = FALSE)
+```
+
+With `r report$reviewed` of `r report$population` cases checked, the table
+shows that **`r tolower(result$release[result$meets_both])`** meet both
+criteria. Keeping the ten-year bands makes correct guesses too
+frequent relative to the baseline. Pooling all ages yields the same guesses
+as the baseline, so the gain is exactly zero for this rule, even before
+reviewing outcomes. Pooling also makes the estimated area difference for
+20–39-year-olds too inaccurate under the stated utility criterion.
+
+```{r smaller-audit}
+set.seed(453)
+small <- evaluate_releases(run_audit(400))
+knitr::kable(display(small), digits = 1, row.names = FALSE)
+```
+
+The second table shows an alternative audit size using the same pilot.
+At this size the interval for the utility error with two wider bands still
+extends past the margin. The audit leaves the choice open. Each table
+describes a fixed-size design. A decision to extend an existing audit after
+seeing the result calls for a plan that accounts for the extra look at the data.
+
+## Check the example against the complete reference
+
+The simulation gives the true status of every source person. We use it here
+to check the arithmetic after the audit. In an application with full reference
+values, the two quantities can be computed directly.
+
+```{r check-reference}
+truth <- demo$reference$value_training_support[match(people$id, demo$reference$id)]
+gain_truth <- vapply(guess_columns, function(column) {
+  mean(people[[column]] == truth) - mean(people$baseline == truth)
+}, numeric(1))
+gap_truth <- mean(truth[people$group == "A"]) - mean(truth[people$group == "B"])
+knitr::kable(data.frame(Release = result$release,
+                       `Reference gain (pp)` = 100 * gain_truth,
+                       `Reference utility error (pp)` = 100 * (utility - gap_truth),
+                       check.names = FALSE), digits = 1, row.names = FALSE)
+```
+
+```{r check-arithmetic, include=FALSE}
+complete <- evaluate_releases(run_audit(nrow(people)))
+stopifnot(isTRUE(all.equal(complete$gain, unname(gain_truth))),
+          isTRUE(all.equal(complete$error, utility - gap_truth)),
+          all(result$gain_lower <= gain_truth & gain_truth <= result$gain_upper),
+          all(result$error_lower <= utility - gap_truth & utility - gap_truth <= result$error_upper),
+          identical(which(result$meets_both), 2L), !any(small$meets_both))
+```
+
+We also repeated the main draw 100 times per size, holding the cohort,
+synthetic releases and pilot fixed. The two-band release met both criteria
+in 0 of 100 draws with 400 reviews, 70 with 1,200, and 100 with 1,400.
+Neither of the other versions met both criteria in any of these draws.
+These repetitions measure the effect of the main draw in this example.
+
+```{r replay, eval=FALSE}
+sapply(c(400, 1200, 1400), function(budget) {
+  supported <- vapply(seq_len(100), function(i) {
+    set.seed(1000 + i)
+    evaluate_releases(run_audit(budget))$meets_both
+  }, logical(length(releases)))
+  setNames(rowSums(supported), names(releases))
+})
+```
+
+These conclusions apply to one group contrast, one guessing rule and the
+thresholds set for this example. A release review can specify other analyses,
+plausible knowledge, and groups for which a separate disclosure estimate is
+needed. Use the same case definitions across alternatives and fix the set
+of comparisons before drawing the audit sample. The [linkage-rule guide](compare-linkage-rules.html)
+uses one sample for both the linkage and release comparisons.

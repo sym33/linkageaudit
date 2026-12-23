@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Audit adjusted regression contrasts</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Audit adjusted regression contrasts</h1>
+
+
+<div id="TOC">
+<ul>
+<li><a href="#audit-linked-outcomes-with-fixed-predictors" id="toc-audit-linked-outcomes-with-fixed-predictors">Audit linked
+outcomes with fixed predictors</a></li>
+<li><a href="#review-the-outcomes" id="toc-review-the-outcomes">Review
+the outcomes</a></li>
+<li><a href="#report-what-the-audit-supports" id="toc-report-what-the-audit-supports">Report what the audit
+supports</a></li>
+<li><a href="#audit-a-linked-predictor-and-outcome-together" id="toc-audit-a-linked-predictor-and-outcome-together">Audit a linked
+predictor and outcome together</a></li>
+<li><a href="#correct-incorrect-links-using-external-precision" id="toc-correct-incorrect-links-using-external-precision">Correct
+incorrect links using external precision</a></li>
+</ul>
+</div>
+
+<p>A simple comparison of group rates may leave important differences in
+the covariates unaccounted for. The first example reviews linked
+outcomes while taking the predictors as given. The second verifies a
+predictor and an outcome together, because both may be wrong after
+linking registers.</p>
+<div id="audit-linked-outcomes-with-fixed-predictors" class="section level2">
+<h2>Audit linked outcomes with fixed predictors</h2>
+<p>The employment target asks how much the predicted probability changes
+when group is set to B instead of A, keeping each unit’s age. Each
+scenario is evaluated over the entire source cohort, and the contrast is
+the mean prediction under the second scenario minus the first. It
+describes a model-adjusted comparison.</p>
+<p>The second target is the B coefficient from a log-link model for a
+count with exposure. The outcome counts up to eight events per unit. The
+offset is the log of each source unit’s positive exposure time. Both
+provisional and verified outcomes must follow the same cap.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(linkageaudit)</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="fu">source</span>(<span class="fu">system.file</span>(<span class="st">&quot;examples/review-fixture.R&quot;</span>, <span class="at">package =</span> <span class="st">&quot;linkageaudit&quot;</span>),</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>       <span class="at">local =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a>demo <span class="ot">&lt;-</span> <span class="fu">model_demo</span>()</span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a>employment <span class="ot">&lt;-</span> <span class="fu">audit_glm</span>(<span class="st">&quot;employment&quot;</span>, linked_y <span class="sc">~</span> group <span class="sc">+</span> age,</span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">scenarios =</span> <span class="fu">list</span>(<span class="fu">list</span>(<span class="at">group =</span> <span class="st">&quot;A&quot;</span>), <span class="fu">list</span>(<span class="at">group =</span> <span class="st">&quot;B&quot;</span>)),</span>
+<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a>  <span class="at">tolerance =</span> .<span class="dv">05</span>)</span>
+<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a>events <span class="ot">&lt;-</span> <span class="fu">audit_glm</span>(<span class="st">&quot;events&quot;</span>, linked_events <span class="sc">~</span> group <span class="sc">+</span> <span class="fu">offset</span>(<span class="fu">log</span>(exposure)),</span>
+<span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;negbin&quot;</span>, <span class="at">contrast =</span> <span class="st">&quot;groupB&quot;</span>, <span class="at">cap =</span> <span class="dv">8</span>, <span class="at">size =</span> <span class="dv">2</span>, <span class="at">tolerance =</span> .<span class="dv">15</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a></span>
+<span id="cb1-12"><a href="#cb1-12" tabindex="-1"></a>cohort <span class="ot">&lt;-</span> <span class="fu">audit_cohort</span>(demo<span class="sc">$</span>source, <span class="fu">list</span>(employment, events))</span>
+<span id="cb1-13"><a href="#cb1-13" tabindex="-1"></a>cohort</span>
+<span id="cb1-14"><a href="#cb1-14" tabindex="-1"></a><span class="co">#&gt; Linkage audit cohort</span></span>
+<span id="cb1-15"><a href="#cb1-15" tabindex="-1"></a><span class="co">#&gt; 240 source units across 4 strata</span></span>
+<span id="cb1-16"><a href="#cb1-16" tabindex="-1"></a><span class="co">#&gt; Analysis targets: employment, events</span></span></code></pre></div>
+<p>The verified fit minimises the average negative log likelihood with a
+positive penalty on the mean squared linear predictor, including the
+intercept and excluding offsets. The penalty is part of the estimand and
+is fixed in advance. For counts, select <strong>family =
+“poisson”</strong> or <strong>family = “negbin”</strong>; the latter
+also needs a positive prespecified <strong>size</strong>. Use
+<strong>contrast</strong> for a coefficient or named linear combination
+and <strong>scenarios</strong> for a standardised contrast.</p>
+</div>
+<div id="review-the-outcomes" class="section level2">
+<h2>Review the outcomes</h2>
+<p>All covariates and offsets enter the source frame before sampling.
+Keep a complete design matrix with genuine variation in every model
+term. If, for example, one factor level never occurs in the cohort,
+check your model formula or the data before drawing. Reviewers fill in
+<strong>value_employment</strong> and <strong>value_events</strong> for
+sampled units.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">934</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>pilot <span class="ot">&lt;-</span> <span class="fu">audit_pilot</span>(cohort)</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>pilot_review <span class="ot">&lt;-</span> <span class="fu">audit_read</span>(pilot, <span class="fu">demo_review</span>(pilot, demo))</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>sample <span class="ot">&lt;-</span> <span class="fu">audit_draw</span>(<span class="fu">audit_plan</span>(pilot_review, <span class="at">budget =</span> <span class="dv">100</span>))</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>main_review <span class="ot">&lt;-</span> <span class="fu">audit_read</span>(sample, <span class="fu">demo_review</span>(sample, demo))</span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>report <span class="ot">&lt;-</span> <span class="fu">audit_estimate</span>(main_review,</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>                         <span class="at">material_change =</span> <span class="fu">c</span>(<span class="at">employment =</span> .<span class="dv">05</span>, <span class="at">events =</span> .<span class="dv">15</span>))</span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>cols <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;target&quot;</span>, <span class="st">&quot;family&quot;</span>, <span class="st">&quot;scale&quot;</span>, <span class="st">&quot;naive&quot;</span>, <span class="st">&quot;estimate&quot;</span>,</span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>          <span class="st">&quot;bounded_lower&quot;</span>, <span class="st">&quot;bounded_upper&quot;</span>, <span class="st">&quot;approx_lower&quot;</span>, <span class="st">&quot;approx_upper&quot;</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">audit_results</span>(report)[cols], <span class="at">digits =</span> <span class="dv">3</span>)</span></code></pre></div>
+<table>
+<colgroup>
+<col width="9%" />
+<col width="7%" />
+<col width="21%" />
+<col width="6%" />
+<col width="7%" />
+<col width="12%" />
+<col width="12%" />
+<col width="11%" />
+<col width="11%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">target</th>
+<th align="left">family</th>
+<th align="left">scale</th>
+<th align="right">naive</th>
+<th align="right">estimate</th>
+<th align="right">bounded_lower</th>
+<th align="right">bounded_upper</th>
+<th align="right">approx_lower</th>
+<th align="right">approx_upper</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">employment</td>
+<td align="left">binomial</td>
+<td align="left">standardized_difference</td>
+<td align="right">-0.009</td>
+<td align="right">0.163</td>
+<td align="right">-0.966</td>
+<td align="right">0.983</td>
+<td align="right">0.104</td>
+<td align="right">0.221</td>
+</tr>
+<tr class="even">
+<td align="left">events</td>
+<td align="left">negbin</td>
+<td align="left">linear_predictor</td>
+<td align="right">0.078</td>
+<td align="right">0.473</td>
+<td align="right">-84.188</td>
+<td align="right">84.344</td>
+<td align="right">0.120</td>
+<td align="right">0.826</td>
+</tr>
+</tbody>
+</table>
+<p>The employment estimate is a probability difference. Multiply it by
+100 to express it in percentage points. The event estimate is on the
+log-rate scale. Its exponential is a fitted rate ratio at the same
+exposure. A margin of 0.15 for that contrast is also on the log scale. A
+contrast on the mean-count scale can be specified with two
+scenarios.</p>
+</div>
+<div id="report-what-the-audit-supports" class="section level2">
+<h2>Report what the audit supports</h2>
+<p>A conservative GLM interval can be wide even with complete sampled
+outcomes. It propagates uncertainty in all score components to the
+chosen contrast. The approximate interval uses a design-based
+linearisation. The conservative interval governs
+<strong>assessment</strong>. For the negative binomial family the
+adjusted point estimate is a review-weighted penalised fit with the
+prespecified size.</p>
+<p>Use <strong>audit_glm_estimate()</strong> for more fit detail. Leave
+unresolved review outcomes blank to obtain sensitivity limits over their
+admissible values. To share the same review outcome with a prediction
+target, set its <strong>outcome</strong> argument to the GLM name, as in
+<strong>audit_brier(…, outcome = “employment”)</strong>.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">audit_diagnose</span>(report)</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(d[<span class="fu">c</span>(<span class="st">&quot;target&quot;</span>, <span class="st">&quot;open_cases&quot;</span>, <span class="st">&quot;certified_width&quot;</span>,</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>                <span class="st">&quot;precision_goal&quot;</span>, <span class="st">&quot;next_source_of_evidence&quot;</span>)], <span class="at">digits =</span> <span class="dv">3</span>)</span></code></pre></div>
+<table>
+<colgroup>
+<col width="14%" />
+<col width="14%" />
+<col width="20%" />
+<col width="19%" />
+<col width="31%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">target</th>
+<th align="right">open_cases</th>
+<th align="right">certified_width</th>
+<th align="right">precision_goal</th>
+<th align="left">next_source_of_evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">employment</td>
+<td align="right">0</td>
+<td align="right">1.949</td>
+<td align="right">0.1</td>
+<td align="left">sampling_only</td>
+</tr>
+<tr class="even">
+<td align="left">events</td>
+<td align="right">0</td>
+<td align="right">168.532</td>
+<td align="right">0.3</td>
+<td align="left">sampling_only</td>
+</tr>
+</tbody>
+</table>
+<p>See <strong>?audit_glm</strong> for formula and estimand details and
+<strong>vignette(“open-outcomes”)</strong> for follow-up.</p>
+</div>
+<div id="audit-a-linked-predictor-and-outcome-together" class="section level2">
+<h2>Audit a linked predictor and outcome together</h2>
+<p>Suppose a study uses one register for employment and another for a
+binary qualification. A wrong link can assign another person’s
+qualification, and a missed employment record can change the outcome.
+The question is how those errors change the adjusted association between
+qualification and employment for the source cohort. We use the
+coefficient for qualification in a penalised logistic regression. The
+ridge penalty is defined on the provisional model matrix and held fixed
+in the comparisons.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>demo <span class="ot">&lt;-</span> <span class="fu">predictor_review_demo</span>()</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>fit_formula <span class="ot">&lt;-</span> linked_employment <span class="sc">~</span> group <span class="sc">+</span> qualification</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>outcome_only <span class="ot">&lt;-</span> <span class="fu">audit_glm</span>(<span class="st">&quot;outcome_only&quot;</span>, fit_formula,</span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>  <span class="at">contrast =</span> <span class="st">&quot;qualification&quot;</span>, <span class="at">outcome =</span> <span class="st">&quot;employment&quot;</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>joint <span class="ot">&lt;-</span> <span class="fu">audit_glm</span>(<span class="st">&quot;joint&quot;</span>, fit_formula,</span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>  <span class="at">contrast =</span> <span class="st">&quot;qualification&quot;</span>, <span class="at">outcome =</span> <span class="st">&quot;employment&quot;</span>,</span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>  <span class="at">verify_predictors =</span> <span class="fu">list</span>(<span class="at">qualification =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>)))</span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>joint_cohort <span class="ot">&lt;-</span> <span class="fu">audit_cohort</span>(demo<span class="sc">$</span>source, <span class="fu">list</span>(outcome_only, joint))</span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">305</span>)</span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a>pilot <span class="ot">&lt;-</span> <span class="fu">audit_pilot</span>(joint_cohort, <span class="at">per_stratum =</span> <span class="dv">5</span>)</span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a><span class="fu">names</span>(<span class="fu">audit_sheet</span>(pilot))</span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a><span class="co">#&gt; [1] &quot;id&quot;                  &quot;proposed_id&quot;         &quot;decision&quot;           </span></span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a><span class="co">#&gt; [4] &quot;verified_id&quot;         &quot;minutes&quot;             &quot;value_employment&quot;   </span></span>
+<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a><span class="co">#&gt; [7] &quot;value_qualification&quot;</span></span>
+<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a>checked <span class="ot">&lt;-</span> <span class="fu">audit_read</span>(pilot, <span class="fu">demo_review</span>(pilot, demo))</span>
+<span id="cb4-17"><a href="#cb4-17" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">306</span>)</span>
+<span id="cb4-18"><a href="#cb4-18" tabindex="-1"></a>draw <span class="ot">&lt;-</span> <span class="fu">audit_draw</span>(<span class="fu">audit_plan</span>(checked, <span class="at">budget =</span> <span class="dv">360</span>))</span>
+<span id="cb4-19"><a href="#cb4-19" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">audit_estimate</span>(<span class="fu">audit_read</span>(draw, <span class="fu">demo_review</span>(draw, demo)), <span class="at">material_change =</span> .<span class="dv">25</span>)</span></code></pre></div>
+<p>The review form asks for <code>value_employment</code> and
+<code>value_qualification</code> once per person, even though we compare
+two fits. For the joint fit the sampled rows use both verified values.
+The default fit calibrates the probability weights against the
+provisional score totals, a form of generalized raking. Use
+<code>estimator = &quot;review_only&quot;</code> for the design-weighted fit.
+Calibration uses information on the whole cohort to improve precision.
+See <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8918008/">Chen and
+Lumley</a> for the use of calibration in two-phase regression.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>joint_results <span class="ot">&lt;-</span> <span class="fu">audit_glm_estimate</span>(fit)</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>all_cases <span class="ot">&lt;-</span> <span class="fu">audit_draw</span>(<span class="fu">audit_plan</span>(checked, <span class="at">budget =</span> <span class="fu">nrow</span>(demo<span class="sc">$</span>source)))</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>reference <span class="ot">&lt;-</span> <span class="fu">audit_glm_estimate</span>(<span class="fu">audit_estimate</span>(<span class="fu">audit_read</span>(all_cases, <span class="fu">demo_review</span>(all_cases, demo))))</span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>joint_results<span class="sc">$</span>complete_reference <span class="ot">&lt;-</span> reference<span class="sc">$</span>estimate[<span class="fu">match</span>(joint_results<span class="sc">$</span>target, reference<span class="sc">$</span>target)]</span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>fields <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;target&quot;</span>, <span class="st">&quot;naive&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;approx_lower&quot;</span>, <span class="st">&quot;approx_upper&quot;</span>,</span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a>            <span class="st">&quot;complete_reference&quot;</span>, <span class="st">&quot;estimator&quot;</span>, <span class="st">&quot;assessment&quot;</span>)</span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(joint_results[fields], <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div>
+<table>
+<colgroup>
+<col width="12%" />
+<col width="5%" />
+<col width="8%" />
+<col width="12%" />
+<col width="12%" />
+<col width="18%" />
+<col width="17%" />
+<col width="12%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">target</th>
+<th align="right">naive</th>
+<th align="right">estimate</th>
+<th align="right">approx_lower</th>
+<th align="right">approx_upper</th>
+<th align="right">complete_reference</th>
+<th align="left">estimator</th>
+<th align="left">assessment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">outcome_only</td>
+<td align="right">0.876</td>
+<td align="right">0.929</td>
+<td align="right">0.813</td>
+<td align="right">1.045</td>
+<td align="right">0.965</td>
+<td align="left">difference_score</td>
+<td align="left">undetermined</td>
+</tr>
+<tr class="even">
+<td align="left">joint</td>
+<td align="right">0.876</td>
+<td align="right">1.608</td>
+<td align="right">1.349</td>
+<td align="right">1.867</td>
+<td align="right">1.739</td>
+<td align="left">calibrated_review</td>
+<td align="left">undetermined</td>
+</tr>
+</tbody>
+</table>
+<p>With 360 reviews, the joint estimate is closer to the fully verified
+coefficient of <strong>1.74</strong> than the estimate from the fit that
+reviews only employment. The two rows have different reference values
+because the outcome-only fit keeps the provisional qualification even in
+the fully reviewed cohort. The table reports approximate sampling
+intervals. The conservative interval for the joint fit is wide, and the
+audit leaves the material-change decision open. If either field remains
+open for a sampled case, the joint fit reports conservative bounds and
+leaves the point estimate blank until the field can be verified. To seek
+additional evidence for those cases, use
+<code>audit_followup(fit, budget, targets = &quot;joint&quot;)</code>.</p>
+</div>
+<div id="correct-incorrect-links-using-external-precision" class="section level2">
+<h2>Correct incorrect links using external precision</h2>
+<p>Suppose employment and education files cover the same units. Every
+source row has one linked employment outcome, but some outcomes were
+assigned to the wrong source rows. A separate linkage quality study
+estimates that 80% of the assignments are correct. If mistakes assign
+each row’s outcome equally often to any other eligible row, the chance
+of a correct link determines how much the regression score is diluted.
+<code>linkage_weighted_glm()</code> corrects that score using the
+estimate of precision. This is the regression estimator in Section 4 of
+<a href="https://doi.org/10.1111/stan.12172">Chipperfield
+(2019)</a>.</p>
+<p>The simulated files below have a common set of 900 units. The linking
+step swaps the outcomes of 180 uniformly selected units in a random
+cycle. The analysis uses the linked file and the supplied precision. The
+true outcomes appear only in the reference calculation.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">381</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">900</span><span class="dt">L</span></span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>education <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n, <span class="dv">1</span><span class="dt">L</span>, .<span class="dv">45</span>)</span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>employment <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n, <span class="dv">1</span><span class="dt">L</span>, <span class="fu">plogis</span>(<span class="sc">-</span><span class="dv">1</span> <span class="sc">+</span> <span class="fl">1.4</span> <span class="sc">*</span> education))</span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>assignment <span class="ot">&lt;-</span> <span class="fu">seq_len</span>(n)</span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>wrong <span class="ot">&lt;-</span> <span class="fu">sample</span>(assignment, <span class="dv">180</span><span class="dt">L</span>)</span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a>assignment[wrong] <span class="ot">&lt;-</span> <span class="fu">c</span>(wrong[<span class="sc">-</span><span class="dv">1</span><span class="dt">L</span>], wrong[<span class="dv">1</span><span class="dt">L</span>])</span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a>linked <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">source =</span> <span class="fu">seq_len</span>(n), <span class="at">target =</span> n <span class="sc">+</span> assignment,</span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a>                     education, <span class="at">employment =</span> employment[assignment])</span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a></span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a>assumed_precision <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">1</span>, .<span class="dv">9</span>, .<span class="dv">8</span>, .<span class="dv">7</span>)</span>
+<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a>slopes <span class="ot">&lt;-</span> <span class="fu">vapply</span>(assumed_precision, <span class="cf">function</span>(q) {</span>
+<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">linkage_weighted_glm</span>(employment <span class="sc">~</span> education, linked, <span class="at">precision =</span> q,</span>
+<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a>    <span class="at">source_id =</span> <span class="st">&quot;source&quot;</span>, <span class="at">linked_id =</span> <span class="st">&quot;target&quot;</span>, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>)</span>
+<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a>  <span class="fu">unname</span>(<span class="fu">coef</span>(fit)[<span class="st">&quot;education&quot;</span>])</span>
+<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a>}, <span class="fu">numeric</span>(<span class="dv">1</span>))</span>
+<span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a>reference <span class="ot">&lt;-</span> <span class="fu">coef</span>(<span class="fu">glm</span>(employment <span class="sc">~</span> education, <span class="at">family =</span> <span class="fu">binomial</span>()))[<span class="st">&quot;education&quot;</span>]</span>
+<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">data.frame</span>(assumed_precision, <span class="at">log_odds_coefficient =</span> slopes,</span>
+<span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a>                       <span class="at">fully_linked_reference =</span> <span class="fu">unname</span>(reference)), <span class="at">digits =</span> <span class="dv">3</span>)</span></code></pre></div>
+<table>
+<thead>
+<tr class="header">
+<th align="right">assumed_precision</th>
+<th align="right">log_odds_coefficient</th>
+<th align="right">fully_linked_reference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="right">1.0</td>
+<td align="right">0.801</td>
+<td align="right">1.054</td>
+</tr>
+<tr class="even">
+<td align="right">0.9</td>
+<td align="right">0.892</td>
+<td align="right">1.054</td>
+</tr>
+<tr class="odd">
+<td align="right">0.8</td>
+<td align="right">1.007</td>
+<td align="right">1.054</td>
+</tr>
+<tr class="even">
+<td align="right">0.7</td>
+<td align="right">1.158</td>
+<td align="right">1.054</td>
+</tr>
+</tbody>
+</table>
+<p>Precision 1 reproduces a standard regression of the linked outcomes.
+Across the other rows, inspect how much the coefficient moves over the
+range supported by the quality study. If linkage was performed within
+disjoint blocks, supply their column and named precision estimates for
+each block. The provider must establish that the two files contain the
+same units in each block and that wrong links stay within it. A rate of
+correct links alone cannot reveal which other records receive the wrong
+assignments. When units can be missed or errors depend on the true
+outcome, the sampled audit above can assess the full source-population
+analysis if reviewers can verify outcomes in that population. The table
+shows point estimates conditional on the specified error model and
+precision values.</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

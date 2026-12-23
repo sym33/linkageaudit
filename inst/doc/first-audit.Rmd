@@ -1,0 +1,197 @@
+---
+title: "Can linked records support the statement you need to make?"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Can linked records support the statement you need to make?}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+knitr::read_chunk(system.file("examples/first-audit.R", package = "linkageaudit"))
+```
+
+A team links a training register to an employment register. It wants to
+report whether the share with a recorded job is **more than 10 percentage
+points higher in group B** than in group A. For a separate planning
+decision it needs to know whether the gap exceeds 40 points. The linked
+records suggest a 28.7-point gap, but some true matches may have been
+missed. The team can independently check **150 of the 600 source records**.
+
+This example shows what the team can report after those checks. The
+registers are artificial and the script simulates the reviewer's replies.
+Use [Run your own audit](#run-your-own-audit) to work with actual reviewer
+forms across separate R sessions.
+
+## State what you need to measure
+
+Count presence in the employment register during the observation period.
+A verified presence counts as 1 and a documented absence counts as 0.
+The contrast `B - A` describes these two groups of trainees. A causal
+effect of training would require a suitable study design.
+
+```{r synthetic-registers, include=FALSE}
+```
+
+There is one row per trainee, including those who have no accepted match.
+`proposed_id` carries the accepted target ID and `employed` is the
+provisional 0 or 1 from the linkage. `status` distinguishes review queues
+such as a clear link and a case that needs a search.
+
+```{r rows, echo=FALSE}
+knitr::kable(head(demo$source, 3))
+```
+
+```{r cohort}
+```
+
+The sampling strata use group, status and whether a link was accepted.
+Here the planner aims
+for a ten-point interval half-width. The review budget and the evidence
+determine the interval ultimately achieved. The two decision thresholds
+are defined separately from that planning goal.
+
+## Send the pilot form and review a second sample
+
+Start with a few randomly selected cases in each stratum. Record the
+draw with the analyst and send the CSV form to the reviewer. The
+reviewer consults independent evidence and returns the completed form
+with the original IDs intact.
+
+```{r pilot}
+```
+
+In the example a separate synthetic reference fills in the reply.
+`audit_read()` matches the returned CSV to the saved draw. Keep outcomes
+blank when the reviewer cannot establish them.
+
+```{r review}
+```
+
+The second draw assigns the remaining reviews across strata using what the
+pilot revealed. The 150-case budget covers both waves. The reviewer
+receives the same kind of form and the analyst imports it against the
+saved second draw.
+
+```{r main}
+```
+
+## Decide what the evidence supports
+
+Both planned statements use the same contrast and the same checks.
+`reference = c(employment = 0)` measures each margin from no difference
+between groups. Changing the margin changes the statement under review.
+The estimate and its interval come from the same verified cases.
+
+```{r results}
+```
+
+The linked records suggested a gap of **`r sprintf("%.1f", 100 * results$naive[1])` points**.
+The audit estimates **`r sprintf("%.1f", 100 * results$estimate[1])` points**
+with a conservative 95% interval of **`r sprintf("%.1f to %.1f", 100 * results$bounded_lower[1], 100 * results$bounded_upper[1])` points**
+for the 600 trainees. The lower limit exceeds 10 points, so the team can
+report the 10-point statement. The interval crosses 40 points, so the
+planning decision stays open even though the point estimate exceeds 40.
+In this artificial cohort, missed matches depressed the provisional rate
+more in B. The audit estimates the gap by weighting the checked cases
+according to their selection within the source cohort.
+
+## Run your own audit
+
+These blocks need your source file and the two completed CSVs from your
+reviewers. Use the same project directory when you reopen R. The source
+file contains one row per eligible unit and includes cases with no accepted
+match.
+
+| Source column | What to supply |
+|---|---|
+| `id` | Unique source ID stored as text to preserve leading zeros |
+| `group` | Analysis group, or one common value for an overall mean |
+| `proposed_id` | Accepted target ID, blank for no accepted match |
+| `status` | Review category available before sampling |
+| `employed` | Provisional register presence coded 0 or 1 for every source unit |
+
+The reviewer returns one row per sampled source ID. Keep the decision
+and reference fields in the returned file. The `minutes` column is optional
+for an audit budgeted in cases.
+
+| Decision | What the reviewer established | What to enter in `verified_id` |
+|---|---|---|
+| `correct_link` | The accepted proposal is correct. | The proposed ID |
+| `wrong_link` | The accepted proposal is wrong. | The verified replacement ID if found, otherwise blank |
+| `missed_link` | There was no accepted proposal and a match was found. | The verified ID |
+| `no_link` | There was no accepted proposal and an independent search confirmed absence. | Blank |
+| `unresolved` | The reviewer could not adjudicate the case. | Blank |
+
+When the proposal is ruled out and the search confirms absence, return
+`wrong_link` with `value_employment = 0`. If the search leaves the outcome
+open, leave `value_employment` blank. With `unresolved`, leave all verified
+outcomes blank. See `?audit_read` for the complete form rules.
+
+### Prepare and send the pilot form
+
+Supply your own file with the columns described above. Use a new
+working directory for the audit. Keep the RDS files with the analyst.
+
+```{r own-pilot, eval=FALSE}
+library(linkageaudit)
+source_data <- read.csv("source-register.csv", na.strings = "",
+                        colClasses = c(id = "character", proposed_id = "character"))
+target <- audit_target("employment", "employed", c(0, 1), tolerance = .10,
+                       contrast = c(B = 1, A = -1), binary = TRUE)
+cohort <- audit_cohort(source_data, target)
+
+audit_dir <- "training-audit"
+if (!dir.create(audit_dir, showWarnings = FALSE)) {
+  stop("Choose a new audit directory.")
+}
+set.seed(603)
+pilot <- audit_pilot(cohort, per_stratum = 4, budget = 150)
+saveRDS(pilot, file.path(audit_dir, "pilot.rds"))
+invisible(audit_sheet(pilot, file.path(audit_dir, "pilot-blank.csv")))
+```
+
+Send **pilot-blank.csv** and have the reviewer return
+**pilot-reviewed.csv**. Keep the same source IDs and preserve them as
+text when using a spreadsheet.
+
+### Import the pilot and send the main form
+
+```{r own-main, eval=FALSE}
+library(linkageaudit)
+audit_dir <- "training-audit"
+pilot <- readRDS(file.path(audit_dir, "pilot.rds"))
+pilot_review <- audit_read(pilot, file.path(audit_dir, "pilot-reviewed.csv"))
+
+main_rds <- file.path(audit_dir, "main.rds")
+if (file.exists(main_rds)) stop("The main sample is already saved. Resume at the next step.")
+set.seed(604)
+plan <- audit_plan(pilot_review, budget = 150)
+main_sample <- audit_draw(plan)
+saveRDS(main_sample, main_rds)
+invisible(audit_sheet(main_sample, file.path(audit_dir, "main-blank.csv")))
+```
+
+Send **main-blank.csv** and have the reviewer return **main-reviewed.csv**.
+The same rules for decisions and outcomes apply.
+
+### Import the main form and export the results
+
+```{r own-results, eval=FALSE}
+library(linkageaudit)
+audit_dir <- "training-audit"
+main_sample <- readRDS(file.path(audit_dir, "main.rds"))
+main_review <- audit_read(main_sample, file.path(audit_dir, "main-reviewed.csv"))
+report <- audit_estimate(main_review, reference = c(employment = 0),
+                         material_change = c(employment = .10))
+utils::write.csv(audit_results(report), file.path(audit_dir, "results.csv"),
+                 row.names = FALSE, na = "")
+saveRDS(report, file.path(audit_dir, "audit.rds"))
+```
+
+Use **?audit_results** to interpret the columns. Continue with
+**vignette("open-outcomes")** if reviews remain open, or
+**vignette("additional-budget")** if the team can review more cases.

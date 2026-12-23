@@ -1,0 +1,217 @@
+---
+title: "Compare linkage rules with one audit"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Compare linkage rules with one audit}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+A team links employment and training registers to estimate how receipt of
+training support differs between areas A and B among people aged 20–39.
+Three acceptance rules make different trade-offs. The strict rule leaves
+more people unlinked. The inclusive rule also accepts low-scoring candidates.
+The balanced rule sits between them. The team can request independent checks
+of some people from the register holder. It also wants to know whether a
+synthetic release prepared with the balanced rule can support the analysis
+without making the confidential attribute substantially easier to guess.
+
+## Specify the common cohort and decisions
+
+The example uses 2,400 fictional people. Each rule provides at most one
+target ID per person in the same ID system. A blank proposal stays in the
+cohort. The provisional binary outcome is the linked support status or zero
+when the rule abstains. Using zero here defines how each rule is applied.
+The verification can reveal receipt of support even for an unlinked person.
+
+```{r register}
+library(linkageaudit)
+source(system.file("examples/release-fixture.R", package = "linkageaudit"), local = TRUE)
+demo <- linkage_demo()
+release <- release_comparison_demo(demo)
+release$data$minutes <- NULL
+
+gap <- audit_target("training_support", "balanced_support", c(0, 1),
+                    tolerance = .075, contrast = c(A = 1, B = -1), binary = TRUE)
+cohort <- audit_linkage(
+  release$data,
+  proposals = c(strict = "strict_id", balanced = "balanced_id", inclusive = "inclusive_id"),
+  targets = c(list(gap), release$targets),
+  outcomes = list(training_support = c(strict = "strict_support", balanced = "balanced_support",
+                                       inclusive = "inclusive_support")),
+  subgroups = c("A", "B")
+)
+```
+
+The team allows each linkage rule to shift the group contrast by at most
+7.5 percentage points. It wants the released group contrast to be within
+10 points of the verified contrast, with at most a 10-point increase in
+correct attribution relative to guessing without the release. These are
+illustrative decision margins. The three fixed releases, the attribute
+guesses, and the statistical analyses are registered before review. The
+[granularity guide](compare-release-granularity.html) explains the release
+construction and the guessing rule.
+
+## Draw and verify one sample
+
+The design keeps cases with and without proposals and separates cases where
+the rules agree from those where they disagree. The reviewer receives a list
+of source IDs and checks the register independently. A `matched` decision
+includes a target ID. `no_match` requires affirmative evidence of absence.
+Use `unresolved` when the available evidence leaves the identity open. A
+search confined to proposed IDs cannot establish absence from the register.
+
+```{r draw}
+set.seed(511)
+pilot <- audit_pilot(cohort, per_stratum = 6)
+names(audit_sheet(pilot))
+first <- audit_read(pilot, demo_linkage_review(pilot, demo))
+
+run_audit <- function(strategy, budget = 1700) {
+  set.seed(512)
+  draw <- audit_draw(audit_plan(first, budget = budget, strategy = strategy))
+  checked <- audit_read(draw, demo_linkage_review(draw, demo))
+  audit_estimate(checked, material_change = c(training_support = .075))
+}
+report <- run_audit("targeted")
+```
+
+The simulated reference fills the forms here. In practice, use
+`audit_sheet(draw, file)` to send the form and `audit_read(draw, file)` to
+import it. To obtain new evidence on already sampled cases, use
+`audit_followup()` and `audit_refine()`. Use `audit_continue()` for a new
+probability sample of previously unreviewed people. The 95% simultaneous
+coverage applies to all registered quantities at a fixed audit stage.
+
+## Compare the rules
+
+`audit_compare()` gives the two rates with explicit denominators. A false
+link is an accepted proposal that differs from the reference. A missed link
+is a verified match that the rule did not recover. A wrong proposal may be
+both errors for the same person. The table reports these conditional rates
+as well as their rates per source person. Here we show the conditional ones.
+
+```{r compare}
+comparison <- audit_compare(report)
+percent <- function(x) round(100 * x, 1)
+interval <- function(lower, upper) sprintf("[%.1f, %.1f]", 100 * lower, 100 * upper)
+metrics <- comparison$linkage
+knitr::kable(data.frame(
+  Rule = metrics$variant, Scope = ifelse(is.na(metrics$group), "All", metrics$group),
+  Error = metrics$metric, Denominator = metrics$denominator,
+  `Rate (%)` = percent(metrics$estimate), `Interval (%)` = interval(metrics$lower, metrics$upper),
+  check.names = FALSE
+), row.names = FALSE)
+```
+
+The next table shows each rule's estimated deviation from the *same*
+verified group contrast. The accepted-link rate alone cannot make that
+comparison. For instance, missing many support recipients in one area
+can shrink its estimated difference from the other area.
+
+```{r analyses}
+analysis <- comparison$analysis
+knitr::kable(data.frame(
+  Rule = analysis$variant, `Area contrast (pp)` = percent(analysis$provisional),
+  `Deviation (pp)` = percent(analysis$difference),
+  `Interval (pp)` = interval(analysis$lower, analysis$upper),
+  Assessment = analysis$assessment, check.names = FALSE
+), row.names = FALSE)
+```
+
+The balanced rule meets the example's accuracy criterion. The other two
+understate the difference by more than the stated margin. The targeted plan
+reviews every member of the two 20–39 age groups used in this contrast, so
+the interval for that contrast collapses to its verified value. Linkage and
+disclosure estimates for the full cohort still have sampling uncertainty.
+The compatible rule depends on the population and outcome.
+
+## Compare the releases using the same verification
+
+The candidate releases use the balanced rule and differ in age granularity.
+For each candidate, `audit_release()` reports the extra success of the
+registered attribute guess and the error of the published group difference.
+The statistical reference is the same as in the comparison of linkage rules.
+
+```{r release}
+choice <- audit_release(report, release$releases, disclosure_limit = .10, utility_margin = .10)
+knitr::kable(data.frame(
+  Release = choice$release, `Disclosure gain (pp)` = percent(choice$gain),
+  `Gain interval (pp)` = interval(choice$gain_lower, choice$gain_upper),
+  `Utility error (pp)` = percent(choice$error),
+  `Error interval (pp)` = interval(choice$error_lower, choice$error_upper),
+  `Meets both criteria` = choice$meets_both, check.names = FALSE
+), row.names = FALSE)
+```
+
+Only the release with two age bands meets both criteria in this example.
+It retains the age boundary needed for the analysis. The ten-year bands
+help infer the attribute, and pooling all ages distorts the required
+group comparison. The disclosure results pertain to the registered guessing
+rule, auxiliary information and source population.
+
+## Compare audit allocations
+
+The targeted plan uses the pilot to spend cases on the strata that contribute
+most to the registered targets. The proportional plan uses the same pilot
+and total number of reviewed people. In this simulated cohort, the targeted
+plan settles which rule meets the analysis margin and which release meets
+both criteria. The proportional audit leaves the choice open at the same
+case budget. The comparison is in cases. A comparison of actual working
+time requires reviewers' timings and a common time budget.
+
+```{r allocation}
+proportional <- run_audit("proportional")
+knitr::kable(data.frame(
+  Rule = analysis$variant,
+  Targeted = analysis$assessment,
+  Proportional = audit_compare(proportional)$analysis$assessment
+), row.names = FALSE)
+```
+
+In 50 further draws per strategy from the same cohort and pilot at this
+budget, the targeted design supported both the balanced rule and the
+two-band release in 50 draws. The proportional design supported both in
+zero draws. These repetitions assess sensitivity to sampling for this
+particular cohort, fixed rules and pilot.
+
+```{r replay, eval=FALSE}
+sapply(c("targeted", "proportional"), function(strategy) {
+  plan <- audit_plan(first, budget = 1700, strategy = strategy)
+  sum(vapply(seq_len(50), function(i) {
+    set.seed(600 + i)
+    draw <- audit_draw(plan)
+    checked <- audit_read(draw, demo_linkage_review(draw, demo))
+    replay <- audit_estimate(checked, material_change = c(training_support = .075))
+    rules <- audit_compare(replay)$analysis
+    releases <- audit_release(replay, release$releases, .10, .10)
+    rules$assessment[rules$variant == "balanced"] == "within_margin" &&
+      releases$meets_both[releases$release == "Two wider bands"]
+  }, logical(1)))
+})
+```
+
+```{r verify-results, include=FALSE}
+stopifnot(identical(which(analysis$assessment == "within_margin"), 2L),
+          identical(which(choice$meets_both), 2L),
+          sum(report$evidence$cases$group %in% c("A", "B")) == sum(release$data$group %in% c("A", "B")),
+          all(audit_compare(proportional)$analysis$assessment == "undetermined"),
+          !any(audit_release(proportional, release$releases, .10, .10)$meets_both))
+```
+
+## Keep missing linked outcomes distinct from zero
+
+If the preliminary analysis uses only cases with a linked outcome, keep
+their missing values as `NA` in the per-rule outcome columns and set
+`missing_outcomes = "complete_case"`. For a group contrast,
+`audit_compare()` then compares the contrast of the observed group means
+for each rule with the verified contrast for the entire source cohort.
+The column used as an auxiliary value by `audit_target()` still needs
+one value per source case. It can be a separate column, such as the
+observed-group rate filled in for cases without a link.

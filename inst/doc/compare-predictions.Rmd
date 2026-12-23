@@ -1,0 +1,122 @@
+---
+title: "Compare fixed predictions with a Brier audit"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Compare fixed predictions with a Brier audit}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Two models predict employment for the same source cohort. Evaluating
+their predicted probabilities against linked employment records can
+reward a model for predicting linkage mistakes. A paired Brier audit
+measures the two models against the same verified outcomes from a
+probability sample.
+
+## Freeze the probabilities and the decision rule
+
+The Brier score averages the squared difference between a predicted
+probability and a zero-or-one outcome. Lower values indicate smaller
+prediction error on this scale. The difference for models A and B
+is always **score(A) minus score(B)** in this package.
+
+Supply two probability columns, each complete for all source units.
+Evaluate them on a cohort appropriate for the validation design.
+In the example, one fixed set of predictions uses group and age and
+the other uses group. They are supplied by a synthetic data generator.
+In a real comparison, train the models on appropriate development
+data and freeze both predictions before auditing the evaluation data.
+
+```{r specifications}
+library(linkageaudit)
+source(system.file("examples/review-fixture.R", package = "linkageaudit"),
+       local = TRUE)
+
+demo <- model_demo()
+focus <- audit_brier("age_minus_group", proxy = "linked_y", prediction = "p_age",
+                     tolerance = .02, compare = "p_group", outcome = "employment")
+targets <- list(focus,
+  audit_brier("age_brier", "linked_y", "p_age", .02, outcome = "employment"),
+  audit_brier("group_brier", "linked_y", "p_group", .02, outcome = "employment"))
+cohort <- audit_cohort(demo$source, targets)
+```
+
+Before reviewing, set a practical margin of 0.02 Brier points
+around zero, the difference for models with equal scores.
+The planning tolerances in the code describe desired precision.
+The practical margin governs the decision. All three targets
+use the same verification field, **value_employment**.
+
+```{r reviews}
+set.seed(772)
+pilot <- audit_pilot(cohort, per_stratum = 3)
+first <- audit_read(pilot, demo_review(pilot, demo))
+sample <- audit_draw(audit_plan(first, budget = 240, unit = "minutes"))
+names(audit_sheet(sample))
+review <- audit_read(sample, demo_review(sample, demo))
+```
+
+The synthetic reference fills the forms in this example. For your own
+audit, [save the draw and exchange the CSVs](first-audit.html#run-your-own-audit).
+
+## Interpret the paired result
+
+```{r comparison}
+report <- audit_estimate(review, material_change = c(age_minus_group = .02),
+                         reference = c(age_minus_group = 0))
+results <- audit_results(report)
+paired <- results[results$target == "age_minus_group", ]
+cols <- c("target", "prediction", "compare", "naive", "estimate",
+          "bounded_lower", "bounded_upper", "assessment")
+knitr::kable(results[cols], digits = 3)
+```
+
+Against the original links, the score difference is
+**`r sprintf("%+.3f", paired$naive)`**. Against the audited outcomes,
+the estimated difference is **`r sprintf("%+.3f", paired$estimate)`**.
+The first point estimate favours the age-and-group model, and the
+second favours the group-only model. The conservative interval
+runs from **`r sprintf("%+.3f to %+.3f", paired$bounded_lower, paired$bounded_upper)`**.
+It extends past both edges of the practical equivalence range.
+The audit therefore leaves both a meaningful advantage and
+practical equivalence open.
+
+| Conservative interval for the paired difference | Assessment |
+| --- | --- |
+| Entirely below -0.02 | **material_decrease**. The first model has a meaningfully smaller Brier score. |
+| Entirely above +0.02 | **material_increase**. The second model has a meaningfully smaller Brier score. |
+| Entirely within [-0.02, +0.02] | **within_margin**. Practical equivalence at the chosen margin. |
+| Spans a decision boundary | **undetermined**. The audit leaves the decision open. |
+
+Use the paired interval for the comparison. Subtracting two estimates
+gives the paired point difference when both use the same design.
+Comparing their separate interval limits discards the pairing.
+
+## Inspect uncertainty and reuse the form
+
+The default conservative method combines a concentration bound with
+information about the number of binary outcomes in each sampling
+stratum and provisional outcome group. Compare methods on the exact
+same reviewed cases:
+
+```{r bound-method}
+other <- audit_estimate(review, material_change = c(age_minus_group = .02),
+                        reference = c(age_minus_group = 0),
+                        weighted_bounds = "concentration")
+one <- function(result) {
+  out <- audit_results(result)
+  out[out$target == "age_minus_group", c("bounded_lower", "bounded_upper", "assessment")]
+}
+knitr::kable(rbind(cbind(method = "Hybrid", one(report)),
+                  cbind(method = "Concentration", one(other))), digits = 3)
+```
+
+If reviews remain open, keep their outcomes blank and see
+**vignette("open-outcomes")**. To audit an adjusted regression contrast
+using the same outcome field, see **vignette("audit-regression")**.
